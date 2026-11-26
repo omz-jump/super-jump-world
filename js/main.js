@@ -13,7 +13,13 @@ var JUMPV = -820, COYOTE = 110, BUFFER = 140;
 var GRID_W = LW*TILE, GRID_H = LH*TILE;
 
 // ---------------- level construction ----------------
-function buildLevel(){
+var LEVELS = [
+  {name:'PLAINE', sky:'#5c94fc', tint:null, etint:null, decor:'day'},
+  {name:'NUIT', sky:'#151538', tint:0x99aaff, etint:0xbbbbff, decor:'night'},
+  {name:'GROTTE', sky:'#14141c', tint:0xcc9999, etint:0xffccaa, decor:'cave'},
+  {name:'CIEL', sky:'#87ceeb', tint:null, etint:null, decor:'sky'}
+];
+function buildLevel(levelIdx){
   var g = [], r, c, i, k;
   for(r=0;r<LH;r++){ g.push(new Array(LW).fill(null)); }
   var items = [];
@@ -30,6 +36,7 @@ function buildLevel(){
   function hill(cc){ items.push({t:'hill',r:11,c:cc}); }
   function bush(cc){ items.push({t:'bush',r:11,c:cc}); }
 
+  if(levelIdx===0){ // ---- MONDE 1 : PLAINE ----
   ground(0,27); ground(31,61); ground(65,94); ground(100,149); ground(153,209);
 
   items.push({t:'spawn',r:11,c:2});
@@ -59,6 +66,78 @@ function buildLevel(){
   items.push({t:'flag',r:11,c:166});
   coinArc(170,8,3);
   put('grumpo',11,180); put('grumpo',11,185); pipe(190,2); put('q',8,195);
+  }
+
+  if(levelIdx===1){ // ---- MONDE 2 : NUIT ----
+    ground(0,20); ground(25,48); ground(54,80); ground(86,110); ground(115,140); ground(145,209);
+    items.push({t:'spawn',r:11,c:2});
+    hill(5); bush(12); hill(60); bush(95); hill(130); bush(170);
+    put('q',8,10); put('grumpo',11,15);
+    pipe(28,2); pipe(34,3); put('grumpo',11,31); coinArc(31,7,3);
+    put('bee',6,44); plat(8,42,4,'brick'); coinRow(6,42,4);
+    put('q',8,50); put('brick',8,56); put('qstar',8,57); put('brick',8,58);
+    stairsUp(62,3); put('grumpo',11,66); put('grumpo',11,68);
+    items.push({t:'checkpoint',r:11,c:72});
+    pipe(78,4); put('snail',11,84); put('bee',5,88);
+    plat(9,92,2); plat(8,96,2); plat(7,100,2); coinRow(5,92,6);
+    put('grumpo',11,105); put('snail',11,108);
+    pipe(118,3); pipe(124,4); put('bee',6,121);
+    put('q',8,130); put('q',8,131); coinRow(6,128,5);
+    stairsUp(150,5);
+    items.push({t:'flag',r:11,c:162});
+    put('grumpo',11,170); put('grumpo',11,175); pipe(182,3); put('q',8,190); coinArc(186,8,3);
+  }
+
+  if(levelIdx===2){ // ---- MONDE 3 : GROTTE ----
+    ground(0,24); ground(28,52); ground(56,84); ground(88,120); ground(124,150); ground(154,209);
+    items.push({t:'spawn',r:11,c:2});
+    put('q',8,8); put('snail',11,12); put('snail',11,16);
+    plat(8,20,3,'brick'); coinRow(6,20,3);
+    put('grumpo',11,30); plat(9,33,2); plat(7,37,2); plat(9,41,2); put('q',8,37);
+    put('snail',11,48); put('snail',11,50);
+    pipe(58,2); put('qstar',8,62); put('brick',8,61); put('brick',8,63);
+    items.push({t:'checkpoint',r:11,c:66});
+    put('bee',6,70); put('snail',11,74); put('snail',11,78);
+    plat(8,82,5,'brick'); coinRow(6,82,5);
+    stairsUp(90,3); stairsDown(94,3);
+    put('grumpo',11,100); put('snail',11,104); put('bee',6,107);
+    plat(9,110,2); plat(7,114,2); plat(9,118,2);
+    pipe(126,4); put('snail',11,132); put('snail',11,136); put('q',8,134);
+    stairsUp(156,4);
+    items.push({t:'flag',r:11,c:166});
+    put('snail',11,175); put('grumpo',11,180); pipe(186,2); coinArc(190,8,4);
+  }
+
+  if(levelIdx===3){ // ---- MONDE 4 : CIEL ----
+    ground(0,6);
+    items.push({t:'spawn',r:11,c:2});
+    put('cloudplat',10,10); put('cloudplat',10,11);
+    put('cloudplat',9,15); put('cloudplat',9,16); put('coin',7,15);
+    put('cloudplat',8,20); put('cloudplat',8,21); put('cloudplat',8,22);
+    put('q',6,26); put('cloudplat',10,26); put('cloudplat',10,27);
+    put('bee',6,31); put('cloudplat',9,31); put('cloudplat',9,32);
+    coinArc(36,7,3); put('cloudplat',8,36); put('cloudplat',8,37);
+    put('cloudplat',7,42); put('cloudplat',7,43); put('coin',5,42);
+    ground(48,58);
+    items.push({t:'checkpoint',r:11,c:52});
+    put('cloudplat',9,62); put('cloudplat',9,63);
+    put('cloudplat',8,67); put('qstar',6,67);
+    put('bee',5,72); put('cloudplat',9,72); put('cloudplat',9,73);
+    put('cloudplat',7,78); put('cloudplat',7,79); coinRow(5,78,2);
+    put('cloudplat',9,84); put('cloudplat',9,85); put('bee',6,84);
+    ground(90,100); put('grumpo',11,94);
+    put('cloudplat',9,104); put('cloudplat',9,105);
+    put('cloudplat',7,110); put('cloudplat',7,111); put('coin',5,110);
+    put('cloudplat',9,116); put('cloudplat',9,117); put('bee',6,116);
+    put('cloudplat',8,122); put('cloudplat',8,123); coinRow(6,122,2);
+    ground(128,140); put('grumpo',11,132); put('q',8,136);
+    put('cloudplat',9,144); put('cloudplat',9,145);
+    put('cloudplat',8,150); put('cloudplat',8,151); put('coin',6,150);
+    put('bee',5,156); put('cloudplat',10,156); put('cloudplat',10,157);
+    ground(162,209);
+    items.push({t:'flag',r:11,c:170});
+    coinArc(175,8,4); put('grumpo',11,180); put('q',8,186);
+  }
   return {grid:g, items:items};
 }
 
@@ -69,6 +148,7 @@ var cursors, keys, hud = {}, state, cam, levelData, touchUI;
 var GameScene = new Phaser.Class({
   Extends: Phaser.Scene,
   initialize: function(){ Phaser.Scene.call(this, {key:'game'}); },
+  init: function(data){ this.__level = (data && data.level) || 0; },
 
   preload: function(){
     var L=this.load;
@@ -96,14 +176,17 @@ var GameScene = new Phaser.Class({
 
   create: function(){
     var scene=this;
-    state = window.__state = { hearts:3, coins:0, score:0, time:300, started:false, over:false, won:false,
-              invuln:0, starT:0, respawn:{x:2*TILE+16,y:11*TILE}, deaths:0, maxCombo:0 };
+    state = window.__state = { hearts:3, coins:window.__carryCoins||0, score:window.__carryScore||0, time:300, started:false, over:false, won:false,
+              invuln:0, starT:0, respawn:{x:2*TILE+16,y:11*TILE}, deaths:0, maxCombo:0, level:(this.__level||0), levelName:(LEVELS[this.__level||0]||LEVELS[0]).name };
+    window.__carryScore=0; window.__carryCoins=0;
     touchState.left=touchState.right=touchState.jump=touchState.run=false;
-    levelData = buildLevel();
+    var levelIdx = this.__level || 0;
+    levelData = buildLevel(levelIdx);
+    var theme = LEVELS[levelIdx] || LEVELS[0];
     this.physics.world.setBounds(0,0,GRID_W,GRID_H+400);
 
     // sky
-    this.cameras.main.setBackgroundColor('#5c94fc');
+    this.cameras.main.setBackgroundColor(theme.sky);
     decor = this.add.group();
     solids = this.physics.add.staticGroup();
     qblocks = this.physics.add.staticGroup();
@@ -113,7 +196,9 @@ var GameScene = new Phaser.Class({
 
     levelData.items.forEach(function(it){
       var x=it.c*TILE, y=it.r*TILE;
+      var spr;
       switch(it.t){
+        case 'cloudplat': { var cp = solids.create(x,y,'cloud').setOrigin(0).setScale(2); cp.refreshBody(); break; }
         case 'ground': solids.create(x,y,'ground').setOrigin(0).setScale(2).refreshBody(); break;
         case 'dirt': solids.create(x,y,'dirt').setOrigin(0).setScale(2).refreshBody(); break;
         case 'brick': { var br = qblocks.create(x,y,'brick').setOrigin(0).setScale(2); br.refreshBody(); br.blockType='brick'; br.baseY=y; br.bumping=false; break; }
@@ -140,6 +225,29 @@ var GameScene = new Phaser.Class({
         case 'checkpoint': buildCheckpoint(scene,x+16,y+TILE); break;
       }
     });
+
+    // theme tint + decor
+    if(theme.tint){
+      solids.getChildren().forEach(function(s){ s.setTint(theme.tint); });
+      qblocks.getChildren().forEach(function(s){ s.setTint(theme.tint); });
+    }
+    if(theme.decor==='night'){
+      var ng = this.add.graphics().setScrollFactor(0).setDepth(-3);
+      ng.fillStyle(0xffffff,1);
+      for(var ns=0;ns<60;ns++){ ng.fillRect((ns*167)%960, (ns*89)%300, 2, 2); }
+      ng.fillStyle(0xfff9c9,1); ng.fillCircle(830,80,26);
+      ng.fillStyle(0x151538,1); ng.fillCircle(842,74,22);
+    }
+    if(theme.decor==='cave'){
+      var cg = this.add.graphics().setDepth(-1);
+      cg.fillStyle(0x3a3a4a,1);
+      for(var st2=0;st2<26;st2++){ var sx2=st2*260+80, sh=40+(st2*53)%70;
+        cg.fillTriangle(sx2,0,sx2+34,0,sx2+17,sh); }
+      cg.setScrollFactor(0.85);
+    }
+    if(theme.decor==='sky'){
+      for(var sc2=0;sc2<14;sc2++){ decor.create((sc2*490)%6400,(sc2*97)%220,'cloud').setOrigin(0).setScale(4).setScrollFactor(0.3).setDepth(-2).setAlpha(0.9); }
+    }
 
     // player
     player = this.physics.add.sprite(state.respawn.x, state.respawn.y, 'hero_idle');
@@ -203,6 +311,8 @@ function spawnEnemy(scene,type,x,y){
   if(type==='snail'){ e.setScale(2); e.body.setSize(14,9); e.speed=45; }
   if(type==='bee'){ e.setScale(2); e.body.allowGravity=false; e.body.setSize(13,7); e.speed=80; e.baseY=y; e.wob=Math.random()*6; }
   e.setVelocityX(-e.speed);
+  var th = LEVELS[(scene.__level||0)] || LEVELS[0];
+  if(th.etint) e.setTint(th.etint);
   enemies.add(e);
   return e;
 }
@@ -477,6 +587,16 @@ function resultsPanel(scene, bonus){
   var btn = scene.add.text(cx,cy+110,"REJOUER",{fontFamily:'Arial Black',fontSize:'26px',color:'#7dff7d'}).setOrigin(0.5).setScrollFactor(0).setDepth(51)
     .setInteractive({useHandCursor:true});
   btn.on('pointerdown', function(){ scene.scene.restart(); });
+  if(state.level < LEVELS.length-1){
+    var nb = scene.add.text(cx,cy+160,"MONDE SUIVANT >>",{fontFamily:'Arial Black',fontSize:'26px',color:'#5cb3ff'}).setOrigin(0.5).setScrollFactor(0).setDepth(51)
+      .setInteractive({useHandCursor:true});
+    nb.on('pointerdown', function(){
+      window.__carryScore = state.score; window.__carryCoins = state.coins;
+      scene.scene.restart({level: state.level+1});
+    });
+  } else {
+    scene.add.text(cx,cy+160,"TOUS LES MONDES TERMINES !",{fontFamily:'Arial Black',fontSize:'22px',color:'#ffd23f'}).setOrigin(0.5).setScrollFactor(0).setDepth(51);
+  }
 }
 
 // ---------------- player ----------------
@@ -563,6 +683,7 @@ function buildHUD(scene){
   hud.coins = scene.add.text(48,52,"x 0",s).setScrollFactor(0).setDepth(40);
   hud.score = scene.add.text(16,86,"SCORE 0",{fontFamily:'Arial Black',fontSize:'20px',color:'#fff',stroke:'#000',strokeThickness:4}).setScrollFactor(0).setDepth(40);
   hud.time = scene.add.text(cam.width-150,12,"300",{fontFamily:'Arial Black',fontSize:'30px',color:'#fff',stroke:'#000',strokeThickness:4}).setScrollFactor(0).setDepth(40);
+  hud.level = scene.add.text(cam.width/2,12,"MONDE "+(state.level+1),{fontFamily:'Arial Black',fontSize:'20px',color:'#ffd23f',stroke:'#000',strokeThickness:4}).setOrigin(0.5,0).setScrollFactor(0).setDepth(40);
 }
 
 function updateHUD(scene, dt){
@@ -647,13 +768,14 @@ function titleOverlay(scene){
   var cx=cam.width/2, cy=cam.height/2;
   var ov = scene.add.rectangle(cx,cy,cam.width,cam.height,0x1a1a2e,0.75).setScrollFactor(0).setDepth(70);
   var t = scene.add.text(cx,cy-90,"SUPER JUMP WORLD",{fontFamily:'Arial Black',fontSize:'44px',color:'#ffd23f',stroke:'#000',strokeThickness:6}).setOrigin(0.5).setScrollFactor(0).setDepth(71);
+  var tw = scene.add.text(cx,cy-50,"MONDE "+(state.level+1)+" - "+state.levelName,{fontFamily:'Arial Black',fontSize:'22px',color:'#5cb3ff',stroke:'#000',strokeThickness:4}).setOrigin(0.5).setScrollFactor(0).setDepth(71);
   var t2 = scene.add.text(cx,cy-10,"Fleches / WASD : bouger\nEspace : sauter · Shift : courir\nMobile : ◀ ▶ A (saut) B (courir)",{fontFamily:'Arial',fontSize:'20px',color:'#fff',align:'center'}).setOrigin(0.5).setScrollFactor(0).setDepth(71);
   var t3 = scene.add.text(cx,cy+90,"TOUCHE POUR JOUER",{fontFamily:'Arial Black',fontSize:'26px',color:'#7dff7d'}).setOrigin(0.5).setScrollFactor(0).setDepth(71);
   scene.tweens.add({targets:t3, alpha:0.3, duration:600, yoyo:true, repeat:-1});
   var start = function(){
     if(state.started) return;
     state.started=true;
-    [ov,t,t2,t3].forEach(function(o){o.destroy();});
+    [ov,t,tw,t2,t3].forEach(function(o){o.destroy();});
     safePlay(scene,'music',{loop:true,volume:0.35});
   };
   scene.input.once('pointerdown',start);
