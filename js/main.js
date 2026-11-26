@@ -489,8 +489,14 @@ function updatePlayer(scene, dt){
 
   if(window.__auto){ var onG = player.body.blocked.down||player.body.touching.down;
     touchState.right=true; touchState.run=true;
-    if(onG && ((scene.time.now%1400<180)||player.body.blocked.right||player.body.touching.right)) window.__autoHold = scene.time.now+280;
-        touchState.jump = (window.__autoHold && scene.time.now < window.__autoHold) || (onG && scene.time.now%1400<180);
+    var aheadCol = Math.floor((player.x+42)/TILE);
+    var footRow = Math.floor((player.y+16)/TILE)+1;
+    var groundAhead = false;
+    for(var rr=Math.max(0,footRow); rr<LH; rr++){ if(isSolid(levelData.grid[rr][aheadCol])){ groundAhead=true; break; } }
+    var enemyNear = enemies.getChildren().some(function(e){ return !e.dead && e.x>player.x-10 && e.x<player.x+64 && Math.abs(e.y-player.y)<60; });
+    if(onG && (!groundAhead || enemyNear || player.body.blocked.right || player.body.touching.right)) window.__autoHold = scene.time.now+300;
+    var holdActive = window.__autoHold && scene.time.now < window.__autoHold;
+    touchState.jump = holdActive && (!player.jumpHeld || (player.isJumping && player.body.velocity.y<0));
   }
   var left = cursors.left.isDown || keys.A.isDown || touchState.left;
   var right = cursors.right.isDown || keys.D.isDown || touchState.right;
@@ -520,7 +526,19 @@ function updatePlayer(scene, dt){
     puff(scene, player.x, player.y+28);
   }
   if(onGround) player.isJumping=false;
-  if(player.isJumping && !jump && player.body.velocity.y < 0) player.body.velocity.y *= (1 - 6*dt);
+  if(player.isJumping && !jump && player.body.velocity.y < 0) player.body.velocity.y *= Math.max(1 - 6*dt, 0);
+  if(!onGround && player.body.velocity.y>=0){
+    var pcol = Math.floor(player.x/TILE);
+    var pbot = player.body.y + player.body.height;
+    var prow = Math.floor(pbot/TILE);
+    for(var r2=Math.max(0,prow); r2<LH; r2++){
+      if(isSolid(levelData.grid[r2][pcol])){
+        var surf = r2*TILE;
+        if(surf>=pbot-0.5 && surf-pbot<=14){ player.y += (surf-pbot)+1; player.setVelocityY(0); player.coyoteT = COYOTE/1000; }
+        break;
+      }
+    }
+  }
   if(player.x<14){ player.x=14; if(player.body.velocity.x<0) player.body.velocity.x=0; }
   if(player.x>GRID_W-14){ player.x=GRID_W-14; if(player.body.velocity.x>0) player.body.velocity.x=0; }
   if(player.body.velocity.y > 0) player.body.gravity.y = 700; else player.body.gravity.y = 0;
