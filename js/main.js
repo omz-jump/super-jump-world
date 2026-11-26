@@ -98,6 +98,7 @@ var GameScene = new Phaser.Class({
     var scene=this;
     state = window.__state = { hearts:3, coins:0, score:0, time:300, started:false, over:false, won:false,
               invuln:0, starT:0, respawn:{x:2*TILE+16,y:11*TILE}, deaths:0, maxCombo:0 };
+    touchState.left=touchState.right=touchState.jump=touchState.run=false;
     levelData = buildLevel();
     this.physics.world.setBounds(0,0,GRID_W,GRID_H+400);
 
@@ -144,6 +145,7 @@ var GameScene = new Phaser.Class({
     player = this.physics.add.sprite(state.respawn.x, state.respawn.y, 'hero_idle');
     player.setScale(2); player.setDepth(5); window.__player=player;
     player.body.setSize(13,12); player.body.setOffset(1.5,11);
+    player.body.setMaxVelocity(420,1250);
     player.setCollideWorldBounds(false);
     player.anim='idle'; player.facing=1; player.runT=0;
     player.coyoteT=0; player.bufferT=-1; player.jumpHeld=false;
@@ -175,14 +177,16 @@ var GameScene = new Phaser.Class({
     buildTouch(this);
 
     cursors = this.input.keyboard.createCursorKeys();
-    keys = this.input.keyboard.addKeys('W,A,S,D,SHIFT,SPACE');
+    keys = this.input.keyboard.addKeys('W,A,S,D,SHIFT,SPACE,P,ESC');
+    this.input.keyboard.on('keydown-P', function(){ togglePause(scene); });
+    this.input.keyboard.on('keydown-ESC', function(){ togglePause(scene); });
 
     titleOverlay(this);
     ytFirstFrame();
   },
 
   update: function(time, delta){
-    if(!state.started || state.over) return;
+    if(!state.started || state.over || state.paused) return;
     var dt = Math.min(delta,50)/1000;
     updatePlayer(this,dt);
     updateEnemies(this,dt);
@@ -224,7 +228,8 @@ function buildCheckpoint(scene,x,groundY){
   flagParts.cpZone = zone; flagParts.cpFlag = flag; flagParts.cpX=x; flagParts.cpY=groundY; flagParts.cpDone=false;
 }
 
-function hitCheckpoint(scene, pl, zone){
+function hitCheckpoint(pl, zone){
+  var scene = pl.scene;
   if(flagParts.cpDone) return;
   flagParts.cpDone = true;
   flagParts.cpFlag.setFillStyle(0xff7f1f,1);
@@ -327,7 +332,9 @@ function updateEnemies(scene, dt){
   });
   shells.getChildren().forEach(function(s){
     if(s.moving && (s.body.blocked.left||s.body.blocked.right)){ s.dir*=-1; s.setVelocityX(s.dir*520); }
+    if(s.y>GRID_H+100) s.destroy();
   });
+  stars.getChildren().forEach(function(st){ if(st.y>GRID_H+100) st.destroy(); });
 }
 
 function isSolid(t){ return t && t!=='coin' && t!=='cloud' && t!=='hill' && t!=='bush'; }
@@ -426,14 +433,15 @@ function respawn(scene){
 }
 
 // ---------------- flag / win ----------------
-function winLevel(scene, pl){
+function winLevel(pl, zone){
+  var scene = pl.scene;
   if(state.won) return;
   state.won=true; state.over=true;
   scene.sound.stopAll();
   safePlay(scene,'sfx_flag',{volume:0.6});
   pl.setVelocity(0,0); pl.body.allowGravity=false;
   pl.x = flagParts.x-14; pl.setTexture('hero_idle');
-  var bonus = state.time*10;
+  var bonus = Math.ceil(state.time)*10;
   state.score += 1000 + bonus;
   ytScore(state.score);
   scene.tweens.add({targets:pl, y:flagParts.groundY-50, duration:900, ease:'Linear',
@@ -454,7 +462,7 @@ function fireworks(scene){
 }
 
 function resultsPanel(scene, bonus){
-  var cx = cam.scrollX + cam.width/2, cy = cam.height/2;
+  var cx = cam.width/2, cy = cam.height/2;
   var p = scene.add.rectangle(cx,cy,460,380,0x1a1a2e,0.92).setScrollFactor(0).setDepth(50).setStrokeStyle(4,0xffd23f);
   var t1 = scene.add.text(cx,cy-150,"NIVEAU TERMINE !",{fontFamily:'Arial Black',fontSize:'34px',color:'#ffd23f'}).setOrigin(0.5).setScrollFactor(0).setDepth(51);
   var stars = 0;
@@ -507,11 +515,14 @@ function updatePlayer(scene, dt){
 
   if(player.bufferT>0 && player.coyoteT>0){
     player.setVelocityY(JUMPV);
-    player.coyoteT=0; player.bufferT=-1;
+    player.coyoteT=0; player.bufferT=-1; player.isJumping=true;
     safePlay(scene,'sfx_jump',{volume:0.4});
     puff(scene, player.x, player.y+28);
   }
-  if(!jump && player.body.velocity.y < 0) player.body.velocity.y *= (1 - 6*dt);
+  if(onGround) player.isJumping=false;
+  if(player.isJumping && !jump && player.body.velocity.y < 0) player.body.velocity.y *= (1 - 6*dt);
+  if(player.x<14){ player.x=14; if(player.body.velocity.x<0) player.body.velocity.x=0; }
+  if(player.x>GRID_W-14){ player.x=GRID_W-14; if(player.body.velocity.x>0) player.body.velocity.x=0; }
   if(player.body.velocity.y > 0) player.body.gravity.y = 700; else player.body.gravity.y = 0;
 
   // animation
@@ -542,34 +553,75 @@ function updateHUD(scene, dt){
   var h=""; for(var i=0;i<state.hearts;i++) h+="♥";
   hud.hearts.setText(h);
   hud.coins.setText("x "+state.coins);
-  hud.score.setText("SCORE "+state.score);
+  hud.score.setText("SCORE "+Math.round(state.score));
   hud.time.setText(""+Math.ceil(state.time));
   hud.time.setColor(state.time<60 ? '#ff5c5c' : '#ffffff');
   hud.time.x = cam.width - 150;
 }
 
 var touchState = {left:false,right:false,jump:false,run:false};
+var pauseUI = null;
+function togglePause(scene){
+  if(!state.started || state.over) return;
+  state.paused = !state.paused;
+  if(state.paused){
+    scene.physics.pause();
+    scene.tweens.pauseAll();
+    try{ scene.sound.pauseAll(); }catch(e){}
+    var cx=cam.width/2, cy=cam.height/2;
+    var ov = scene.add.rectangle(cx,cy,cam.width,cam.height,0x1a1a2e,0.7).setScrollFactor(0).setDepth(80);
+    var t = scene.add.text(cx,cy,"PAUSE",{fontFamily:'Arial Black',fontSize:'48px',color:'#ffd23f',stroke:'#000',strokeThickness:6}).setOrigin(0.5).setScrollFactor(0).setDepth(81);
+    var t2 = scene.add.text(cx,cy+60,"P / echap ou touche pour reprendre",{fontFamily:'Arial',fontSize:'18px',color:'#fff'}).setOrigin(0.5).setScrollFactor(0).setDepth(81);
+    ov.setInteractive();
+    ov.on('pointerdown', function(){ togglePause(scene); });
+    pauseUI = [ov,t,t2];
+  } else {
+    if(pauseUI){ pauseUI.forEach(function(o){o.destroy();}); pauseUI=null; }
+    try{ scene.sound.resumeAll(); }catch(e){}
+    scene.tweens.resumeAll();
+    scene.physics.resume();
+  }
+}
 function buildTouch(scene){
   if(!scene.sys.game.device.input.touch) return;
+  scene.input.addPointer(3);
   var w=cam.width, h=cam.height;
+  var held = {};
   function btn(x,y,label,key){
-    var b = scene.add.circle(x,y,44,0xffffff,0.18).setScrollFactor(0).setDepth(60).setInteractive();
-    var t = scene.add.text(x,y,label,{fontSize: key==='run'?'16px':'28px', fontFamily:'Arial Black', color:'#fff'}).setOrigin(0.5).setScrollFactor(0).setDepth(61);
-    b.on('pointerdown',function(){touchState[key]=true; b.setFillStyle(0xffffff,0.35);});
-    b.on('pointerup',function(){touchState[key]=false; b.setFillStyle(0xffffff,0.18);});
-    b.on('pointerout',function(){touchState[key]=false; b.setFillStyle(0xffffff,0.18);});
-    b.setScrollFactor(0);
-    b.posKey=key;
+    var c = scene.add.container(x,y).setScrollFactor(0).setDepth(60);
+    var b = scene.add.circle(0,0,52,0xffffff,0.18);
+    var t = scene.add.text(0,0,label,{fontSize: key==='run'?'18px':'30px', fontFamily:'Arial Black', color:'#fff'}).setOrigin(0.5);
+    c.add([b,t]);
+    b.setInteractive();
+    b.pid = null;
+    b.on('pointerdown',function(p){ if(b.pid===null){ b.pid=p.id; touchState[key]=true; b.setFillStyle(0xffffff,0.35); } });
+    function release(p){ if(b.pid===p.id){ b.pid=null; touchState[key]=false; b.setFillStyle(0xffffff,0.18); } }
+    b.on('pointerup',release);
+    b.on('pointerupoutside',release);
+    b.posKey=key; b.heldKey=key;
+    held[key]=b;
     return b;
   }
-  touchUI = [ btn(70,h-80,"◀",'left'), btn(170,h-80,"▶",'right'),
-              btn(w-70,h-80,"A",'jump'), btn(w-170,h-80,"B",'run') ];
-  scene.scale.on('resize', function(gw){
+  touchUI = [ btn(80,h-90,"\u25C0",'left'), btn(200,h-90,"\u25B6",'right'),
+              btn(w-80,h-90,"A",'jump'), btn(w-200,h-90,"B",'run') ];
+  // global fallback: finger lifted anywhere releases its button
+  scene.input.on('pointerup', function(p){
+    for(var k in held){ var b=held[k]; if(b.pid===p.id){ b.pid=null; touchState[k]=false; b.setFillStyle(0xffffff,0.18); } }
+  });
+  // pause button (top-right)
+  var pb = scene.add.circle(cam.width-40,40,28,0xffffff,0.18).setScrollFactor(0).setDepth(60).setInteractive();
+  scene.add.text(cam.width-40,40,"II",{fontSize:'18px',fontFamily:'Arial Black',color:'#fff'}).setOrigin(0.5).setScrollFactor(0).setDepth(61);
+  pb.on('pointerdown', function(){ togglePause(scene); });
+  touchUI.push(pb);
+  scene.scale.on('resize', function(){
     var w2=scene.scale.width, h2=scene.scale.height;
     touchUI.forEach(function(b){
-      var px = b.posKey==='left'?70 : b.posKey==='right'?170 : b.posKey==='jump'?w2-70 : w2-170;
-      b.setPosition(px,h2-80);
+      if(b.heldKey==='left') b.parentContainer.setPosition(80,h2-90);
+      else if(b.heldKey==='right') b.parentContainer.setPosition(200,h2-90);
+      else if(b.heldKey==='jump') b.parentContainer.setPosition(w2-80,h2-90);
+      else if(b.heldKey==='run') b.parentContainer.setPosition(w2-200,h2-90);
     });
+    pb.setPosition(scene.scale.width-40,40);
   });
 }
 
@@ -602,6 +654,6 @@ var config = {
   physics: { default: 'arcade', arcade: { gravity: { y: GRAV }, debug: false } },
   scene: [GameScene]
 };
-function safePlay(sc,k,o){ try{ safePlay(sc,k,o); }catch(e){ console.warn('sfx fail',k,e&&e.message); } }
+function safePlay(sc,k,o){ try{ if(sc && sc.sound && sc.cache.audio.exists(k)) sc.sound.play(k,o); }catch(e){ console.warn('sfx fail',k,e&&e.message); } }
 var game = new Phaser.Game(config); window.__game = game; window.__fns = {die:die, hurt:hurt, winLevel:winLevel, respawn:respawn};
 })();
