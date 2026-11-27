@@ -122,10 +122,10 @@ function buildLevel(levelIdx){
     ground(0,6);
     items.push({t:'spawn',r:11,c:2});
     put('cloudplat',10,10); put('cloudplat',10,11);
-    put('cloudplat',9,15); put('cloudplat',9,16); put('coin',7,15);
+    put('cloudplat',9,15); put('cloudplat',9,16); put('cloudplat',9,17); put('coin',7,16);
     put('cloudplat',8,20); put('cloudplat',8,21); put('cloudplat',8,22);
     put('q',6,26); put('cloudplat',10,26); put('cloudplat',10,27);
-    put('bee',6,31); put('cloudplat',9,31); put('cloudplat',9,32);
+    put('bee',6,31); put('cloudplat',9,31); put('cloudplat',9,32); put('cloudplat',9,33);
     coinArc(36,7,3); put('cloudplat',8,36); put('cloudplat',8,37);
     put('cloudplat',7,42); put('cloudplat',7,43); put('coin',5,42);
     ground(48,58);
