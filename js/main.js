@@ -5,14 +5,22 @@
 // ---- YouTube Playables SDK hook (no-op outside YouTube) ----
 var yt = (typeof ytgame !== "undefined") ? ytgame : null;
 var IN_YT = !!(yt && yt.IN_PLAYABLES_ENV);
+var ytLoadP = null, ytLoadOk = false;
 function ytFirstFrame(){ try{ if(yt) yt.game.firstFrameReady(); }catch(e){} }
 function ytReady(){ try{ if(yt) yt.game.gameReady(); }catch(e){} }
 function ytScore(s){ try{ if(IN_YT) yt.engagement.sendScore({value: Math.round(s)}); }catch(e){} }
-function ytSave(){ try{ if(IN_YT) yt.game.saveData(JSON.stringify({v:1, best:window.__best||0, world:window.__world||0})); }catch(e){} }
-function ytLoad(){ if(!IN_YT) return; try{ yt.game.loadData().then(function(d){ try{ var o=JSON.parse(d); if(o && o.best) window.__best=o.best; if(o && o.world) window.__world=o.world; }catch(e){} }).catch(function(){}); }catch(e){} }
+function ytSave(){ if(!IN_YT || !ytLoadP) return; ytLoadP.then(function(){ if(!ytLoadOk) return; try{ yt.game.saveData(JSON.stringify({v:1, best:window.__best||0, world:window.__world||0})); }catch(e){} }); }
+function ytLoad(){ if(!IN_YT) return; try{ ytLoadP = yt.game.loadData().then(function(d){ ytLoadOk=true; try{ var o=JSON.parse(d); if(o && o.best) window.__best=o.best; if(o && o.world) window.__world=o.world; }catch(e){} }).catch(function(){ ytLoadOk=false; }); }catch(e){} }
+function ytPaused(){ var sc=window.__game && window.__game.scene.scenes[0], s=window.__state; if(!sc) return;
+  if(s && s.started && !s.over){ if(!s.paused) togglePause(sc); }
+  else { try{ sc.tweens.pauseAll(); sc.sound.pauseAll(); }catch(e){} window.__ytBg=true; }
+  ytSave(); }
+function ytResumed(){ var sc=window.__game && window.__game.scene.scenes[0], s=window.__state; if(!sc) return;
+  if(s && s.paused){ togglePause(sc); }
+  else if(window.__ytBg){ try{ sc.tweens.resumeAll(); sc.sound.resumeAll(); }catch(e){} window.__ytBg=false; } }
 if(IN_YT){
-  try{ yt.system.onPause(function(){ var s=window.__state, sc=window.__game && window.__game.scene.scenes[0]; if(s && s.started && !s.over && !s.paused && sc) togglePause(sc); }); }catch(e){}
-  try{ yt.system.onResume(function(){ var s=window.__state, sc=window.__game && window.__game.scene.scenes[0]; if(s && s.paused && sc) togglePause(sc); }); }catch(e){}
+  try{ yt.system.onPause(ytPaused); }catch(e){}
+  try{ yt.system.onResume(ytResumed); }catch(e){}
   try{ yt.system.onAudioEnabledChange(function(on){ try{ window.__game.sound.mute = !on; }catch(e){} }); }catch(e){}
   ytLoad();
 }
@@ -62,6 +70,7 @@ function buildLevel(levelIdx){
   plat(8,52,5,'brick'); put('q',8,54); coinRow(6,52,5);
   stairsUp(58,4);
   put('coin',8,62); put('coin',8,63); put('coin',8,64);
+  put('q1up',5,60);
   items.push({t:'checkpoint',r:11,c:68});
   put('snail',11,75); put('grumpo',11,80); put('grumpo',11,82);
   pipe(86,3); put('qstar',8,90);
@@ -91,7 +100,7 @@ function buildLevel(levelIdx){
     pipe(78,4); put('snail',11,84); put('bee',5,88);
     plat(9,92,2); plat(8,96,2); plat(7,100,2); coinRow(5,92,6);
     put('grumpo',11,105); put('snail',11,108);
-    pipe(118,3); pipe(124,4); put('bee',6,121);
+    pipe(118,3); pipe(124,4); put('bee',6,121); put('q1up',5,125);
     put('q',8,130); put('q',8,131); coinRow(6,128,5);
     stairsUp(150,5);
     items.push({t:'flag',r:11,c:162});
@@ -105,7 +114,7 @@ function buildLevel(levelIdx){
     plat(8,20,3,'brick'); coinRow(6,20,3);
     put('grumpo',11,30); plat(9,33,2); plat(7,37,2); plat(9,41,2); put('q',8,37);
     put('snail',11,48); put('snail',11,50);
-    pipe(58,2); put('qstar',8,62); put('brick',8,61); put('brick',8,63);
+    pipe(58,2); put('q1up',6,59); put('qstar',8,62); put('brick',8,61); put('brick',8,63);
     items.push({t:'checkpoint',r:11,c:66});
     put('bee',6,70); put('snail',11,74); put('snail',11,78);
     plat(8,82,5,'brick'); coinRow(6,82,5);
@@ -123,7 +132,7 @@ function buildLevel(levelIdx){
     items.push({t:'spawn',r:11,c:2});
     put('cloudplat',10,10); put('cloudplat',10,11);
     put('cloudplat',9,15); put('cloudplat',9,16); put('cloudplat',9,17); put('coin',7,16);
-    put('cloudplat',8,20); put('cloudplat',8,21); put('cloudplat',8,22);
+    put('cloudplat',8,20); put('cloudplat',8,21); put('cloudplat',8,22); put('q1up',5,21);
     put('q',6,26); put('cloudplat',10,26); put('cloudplat',10,27);
     put('bee',6,31); put('cloudplat',9,31); put('cloudplat',9,32); put('cloudplat',9,33);
     coinArc(36,7,3); put('cloudplat',8,36); put('cloudplat',8,37);
@@ -218,7 +227,7 @@ var GameScene = new Phaser.Class({
         case 'pipeTR': solids.create(x,y,'pipeTR').setOrigin(0).setScale(2).refreshBody(); break;
         case 'pipeL': solids.create(x,y,'pipeL').setOrigin(0).setScale(2).refreshBody(); break;
         case 'pipeR': solids.create(x,y,'pipeR').setOrigin(0).setScale(2).refreshBody(); break;
-        case 'q': case 'qstar': {
+        case 'q': case 'qstar': case 'q1up': {
           var b = qblocks.create(x,y,'q').setOrigin(0).setScale(2);
           b.refreshBody(); b.blockType=it.t; b.baseY=y; b.bumping=false; break; }
         case 'coin': {
@@ -301,7 +310,6 @@ var GameScene = new Phaser.Class({
     this.input.keyboard.on('keydown-ESC', function(){ togglePause(scene); });
 
     titleOverlay(this);
-    ytFirstFrame();
   },
 
   update: function(time, delta){
@@ -365,14 +373,20 @@ function floatText(scene,x,y,txt,color){
 }
 
 // ---------------- blocks & pickups ----------------
-function hitBlockProc(pl, block){ return pl.body.touching.up && block.body.touching.down && !block.bumping; }
+function hitBlockProc(pl, block){ return !block.bumping; }
 function hitBlock(pl, block){
   var scene = pl.scene;
+  if(!(pl.body.touching.up && block.body.touching.down)) return; // side/top contact: solid only, no bump
   block.bumping = true;
   safePlay(scene,'sfx_bump',{volume:0.5});
   scene.tweens.add({ targets:block, y:block.baseY-12, duration:90, yoyo:true,
     onComplete:function(){ block.y=block.baseY; block.bumping=false; } });
-  if(block.blockType==='q' || block.blockType==='qstar'){
+  if(block.blockType==='q1up'){
+    block.blockType='used'; block.setTexture('used');
+    state.hearts=3;
+    safePlay(scene,'sfx_oneup',{volume:0.6});
+    floatText(scene, block.x+16, block.y-24, "1UP !", "#7dff7d");
+  } else if(block.blockType==='q' || block.blockType==='qstar'){
     var isStar = block.blockType==='qstar';
     block.blockType='used'; block.setTexture('used');
     if(isStar){
@@ -564,9 +578,9 @@ function winLevel(pl, zone){
   pl.x = flagParts.x-14; pl.setTexture('hero_idle');
   var bonus = Math.ceil(state.time)*10;
   state.score += 1000 + bonus;
-  ytScore(state.score);
   window.__best = Math.max(window.__best||0, state.score);
   window.__world = Math.max(window.__world||0, state.level+1);
+  ytScore(window.__best);
   ytSave();
   scene.tweens.add({targets:pl, y:flagParts.groundY-50, duration:900, ease:'Linear',
     onComplete:function(){
