@@ -102,6 +102,7 @@ function buildLevel(levelIdx){
     put('grumpo',11,105); put('snail',11,108);
     pipe(118,3); pipe(124,4); put('bee',6,121); put('q1up',5,125);
     put('q',8,130); put('q',8,131); coinRow(6,128,5);
+    coinRow(4,117,4); // cachette au-dessus des tuyaux jumeaux
     stairsUp(150,5);
     items.push({t:'flag',r:11,c:162});
     put('grumpo',11,170); put('grumpo',11,175); pipe(182,3); put('q',8,190); coinArc(186,8,3);
@@ -121,6 +122,7 @@ function buildLevel(levelIdx){
     stairsUp(90,3); stairsDown(94,3);
     put('grumpo',11,100); put('snail',11,104); put('bee',6,107);
     plat(9,110,2); plat(7,114,2); plat(9,118,2);
+    coinRow(4,125,4); // cachette au-dessus du grand tuyau
     pipe(126,4); put('snail',11,132); put('snail',11,136); put('q',8,134);
     stairsUp(156,4);
     items.push({t:'flag',r:11,c:166});
@@ -136,7 +138,7 @@ function buildLevel(levelIdx){
     put('q',6,26); put('cloudplat',10,26); put('cloudplat',10,27);
     put('bee',6,31); put('cloudplat',9,31); put('cloudplat',9,32); put('cloudplat',9,33);
     coinArc(36,7,3); put('cloudplat',8,36); put('cloudplat',8,37);
-    put('cloudplat',7,42); put('cloudplat',7,43); put('coin',5,42);
+    put('cloudplat',7,42); put('cloudplat',7,43); put('coin',5,42); coinRow(3,42,4);
     ground(48,58);
     items.push({t:'checkpoint',r:11,c:52});
     put('cloudplat',9,62); put('cloudplat',9,63);
