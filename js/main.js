@@ -4,8 +4,18 @@
 
 // ---- YouTube Playables SDK hook (no-op outside YouTube) ----
 var yt = (typeof ytgame !== "undefined") ? ytgame : null;
-function ytFirstFrame(){ try{ if(yt && yt.game && yt.game.firstFrameReady) yt.game.firstFrameReady(); }catch(e){} }
-function ytScore(s){ try{ if(yt && yt.engagement && yt.engagement.sendScore) yt.engagement.sendScore(s); }catch(e){} }
+var IN_YT = !!(yt && yt.IN_PLAYABLES_ENV);
+function ytFirstFrame(){ try{ if(yt) yt.game.firstFrameReady(); }catch(e){} }
+function ytReady(){ try{ if(yt) yt.game.gameReady(); }catch(e){} }
+function ytScore(s){ try{ if(IN_YT) yt.engagement.sendScore({value: Math.round(s)}); }catch(e){} }
+function ytSave(){ try{ if(IN_YT) yt.game.saveData(JSON.stringify({v:1, best:window.__best||0, world:window.__world||0})); }catch(e){} }
+function ytLoad(){ if(!IN_YT) return; try{ yt.game.loadData().then(function(d){ try{ var o=JSON.parse(d); if(o && o.best) window.__best=o.best; if(o && o.world) window.__world=o.world; }catch(e){} }).catch(function(){}); }catch(e){} }
+if(IN_YT){
+  try{ yt.system.onPause(function(){ var s=window.__state, sc=window.__game && window.__game.scene.scenes[0]; if(s && s.started && !s.over && !s.paused && sc) togglePause(sc); }); }catch(e){}
+  try{ yt.system.onResume(function(){ var s=window.__state, sc=window.__game && window.__game.scene.scenes[0]; if(s && s.paused && sc) togglePause(sc); }); }catch(e){}
+  try{ yt.system.onAudioEnabledChange(function(on){ try{ window.__game.sound.mute = !on; }catch(e){} }); }catch(e){}
+  ytLoad();
+}
 
 var TILE = 32, LW = 210, LH = 15;
 var GRAV = 2100, MAXWALK = 240, MAXRUN = 390, ACCEL = 2400, DECEL = 3000;
@@ -182,6 +192,7 @@ var GameScene = new Phaser.Class({
     touchState.left=touchState.right=touchState.jump=touchState.run=false;
     var levelIdx = this.__level || 0;
     levelData = buildLevel(levelIdx);
+    window.__levelData = levelData;
     var theme = LEVELS[levelIdx] || LEVELS[0];
     this.physics.world.setBounds(0,0,GRID_W,GRID_H+400);
 
@@ -554,6 +565,9 @@ function winLevel(pl, zone){
   var bonus = Math.ceil(state.time)*10;
   state.score += 1000 + bonus;
   ytScore(state.score);
+  window.__best = Math.max(window.__best||0, state.score);
+  window.__world = Math.max(window.__world||0, state.level+1);
+  ytSave();
   scene.tweens.add({targets:pl, y:flagParts.groundY-50, duration:900, ease:'Linear',
     onComplete:function(){
       fireworks(scene);
@@ -639,13 +653,52 @@ function updatePlayer(scene, dt){
   else player.bufferT -= dt;
   player.jumpHeld = jump;
 
+  // ledge mantle: while rising flush against a wall, help the player over its top corner
+  if(player.isJumping && player.body.velocity.y<=0 && (player.body.blocked.right||player.body.touching.right||player.body.blocked.left||player.body.touching.left)){
+    var mdir = (player.body.blocked.right||player.body.touching.right) ? 1 : -1;
+    var wc = Math.floor((mdir>0 ? player.body.x+player.body.width+2 : player.body.x-2)/TILE);
+    if(wc>=0 && wc<LW){
+      var topR=-1;
+      for(var wr=0; wr<LH; wr++){ if(isSolid(levelData.grid[wr][wc])){ topR=wr; break; } }
+      if(topR>0 && !isSolid(levelData.grid[topR-1][wc])){
+        var headY = player.body.y, wallTop = topR*TILE;
+        if(headY > wallTop-10 && headY < wallTop+48){
+          player.y -= (headY-wallTop)+player.body.height+3;
+          player.x += mdir*7;
+          player.body.velocity.y = Math.min(player.body.velocity.y, -100);
+        }
+      }
+    }
+  }
+  // pre-collision clamp: while rising, never let the body penetrate a wall horizontally
+  if(player.isJumping && player.body.velocity.y<=0){
+    var dir = player.body.velocity.x>0 ? 1 : (player.body.velocity.x<0 ? -1 : 0);
+    if(dir!==0){
+      var edge = dir>0 ? player.body.x+player.body.width : player.body.x;
+      var ncol = Math.floor((edge + dir*(Math.abs(player.body.velocity.x)*dt+2))/TILE);
+      var r0 = Math.floor(player.body.y/TILE), r1 = Math.floor((player.body.y+player.body.height-1)/TILE);
+      var hitW = false;
+      for(var rr=r0; rr<=r1; rr++){ if(rr>=0&&rr<LH&&ncol>=0&&ncol<LW&&isSolid(levelData.grid[rr][ncol])){ hitW=true; break; } }
+      if(hitW){
+        var wallEdge = dir>0 ? ncol*TILE : (ncol+1)*TILE;
+        var target = dir>0 ? wallEdge-player.body.width-1 : wallEdge+1;
+        player.x += target - player.body.x;
+        player.body.velocity.x = 0;
+      }
+    }
+  }
+  if(onGround) player.isJumping=false;
   if(player.bufferT>0 && player.coyoteT>0){
     player.setVelocityY(JUMPV);
     player.coyoteT=0; player.bufferT=-1; player.isJumping=true;
     safePlay(scene,'sfx_jump',{volume:0.4});
     puff(scene, player.x, player.y+28);
   }
-  if(onGround) player.isJumping=false;
+  // no wall-grinding while rising: pressed against a wall mid-jump, stop pushing into it
+  if(player.isJumping && player.body.velocity.y<0){
+    if((player.body.blocked.right||player.body.touching.right) && player.body.velocity.x>0){ player.body.velocity.x=0; player.x-=1.5; }
+    else if((player.body.blocked.left||player.body.touching.left) && player.body.velocity.x<0){ player.body.velocity.x=0; player.x+=1.5; }
+  }
   if(player.isJumping && !jump && player.body.velocity.y < 0) player.body.velocity.y *= Math.max(1 - 6*dt, 0);
   if(!onGround && player.body.velocity.y>=0){
     var pcol = Math.floor(player.x/TILE);
@@ -765,6 +818,7 @@ function buildTouch(scene){
 }
 
 function titleOverlay(scene){
+  ytFirstFrame(); ytReady();
   var cx=cam.width/2, cy=cam.height/2;
   var ov = scene.add.rectangle(cx,cy,cam.width,cam.height,0x1a1a2e,0.75).setScrollFactor(0).setDepth(70);
   var t = scene.add.text(cx,cy-90,"SUPER JUMP WORLD",{fontFamily:'Arial Black',fontSize:'44px',color:'#ffd23f',stroke:'#000',strokeThickness:6}).setOrigin(0.5).setScrollFactor(0).setDepth(71);
